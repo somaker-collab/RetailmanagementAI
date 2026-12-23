@@ -1,0 +1,6 @@
+{
+  "name": "RetailFlow AI",
+  "description": "Omnichannel retail order management with role-based dashboards, order tracking, team accounts, and Gemini-powered customer replies grounded in retailer knowledge.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
