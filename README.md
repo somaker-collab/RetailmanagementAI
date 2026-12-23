@@ -16,3 +16,7 @@ Multi-retailer AI-powered retail management platform for Android (Kotlin, Jetpac
 ## Platform Notes
 - Runs natively on **Android** using **Room** (isolated per `retailerId`), **DataStore**, zero-permission Android **Photo Picker** (images saved under app storage), and **Firebase AI Logic** (`Firebase.ai` + App Check — no Gemini API key needed in client code).
 - Official Meta Cloud API webhooks and cloud multi-device sync require a hosted backend and Firebase Realtime Database / Storage / Auth if deployed across multiple devices.
+
+## APK Releases
+- Add the Firebase config JSON as a repository Actions secret named `GOOGLE_SERVICES_JSON`; do not commit `app/google-services.json`.
+- Push a version tag such as `v1.0.0`, or run **Build and release Android APK** from the Actions tab with a tag. The workflow attaches a debug-signed testing APK to a GitHub Release.
