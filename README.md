@@ -21,3 +21,7 @@ Multi-retailer AI-powered retail management platform for Android (Kotlin, Jetpac
 - Create the app in Google Play Console with package name `com.aistudio.retailflow.vktrnq`, enable Play App Signing, and configure a service account with permission to manage releases.
 - Add these repository Actions secrets: `GOOGLE_SERVICES_JSON`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `ANDROID_UPLOAD_KEYSTORE_BASE64`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, and `ANDROID_UPLOAD_KEY_PASSWORD`. Use the same persistent upload key for every release; never commit the keystore or Firebase config.
 - Push a version tag such as `v1.0.1`, or run **Upload Android app to Play internal testing** from the Actions tab and enter a version. The workflow uploads a release-signed Android App Bundle to the internal-testing track; invite testers through Play Console.
+
+## GitHub APK Downloads
+- Run **Build and publish GitHub APK** from the Actions tab with a version such as `1.0.1` to attach a debug-signed APK to a GitHub Release.
+- Directly installed APKs may still receive a Play Protect warning. Use Google Play internal testing for Play-verified distribution.

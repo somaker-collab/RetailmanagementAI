@@ -1,6 +1,7 @@
 package com.example.retailflow
 
 import com.example.retailflow.data.AiAgentAction
+import com.example.retailflow.data.AutoReplySettings
 import com.example.retailflow.data.ConnectionHealthStatus
 import com.example.retailflow.data.CurrencyFormatter
 import com.example.retailflow.data.DateTimeUtils
@@ -20,6 +21,23 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 class RetailFlowUnitTests {
+
+    @Test
+    fun `notification auto-reply stays off until disclosure is accepted`() {
+        val defaults = AutoReplySettings()
+        assertFalse(defaults.masterEnabled)
+        assertFalse(defaults.isChannelEnabled("whatsapp"))
+
+        val withoutDisclosure = AutoReplySettings(masterEnabled = true)
+        assertFalse(withoutDisclosure.isChannelEnabled("whatsapp"))
+
+        val consented = AutoReplySettings(
+            masterEnabled = true,
+            notificationAccessDisclosureAccepted = true
+        )
+        assertTrue(consented.isChannelEnabled("whatsapp"))
+        assertFalse(consented.isChannelEnabled("unknown"))
+    }
 
     private fun hmacSha256(body: ByteArray, secret: String): String {
         val mac = Mac.getInstance("HmacSHA256")

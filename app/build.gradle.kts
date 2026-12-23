@@ -14,8 +14,8 @@ android {
         applicationId = "com.aistudio.retailflow.vktrnq"
         minSdk = 24
         targetSdk = 36
-        versionCode = providers.gradleProperty("releaseVersionCode").orNull?.toInt() ?: 1
-        versionName = providers.gradleProperty("releaseVersionName").orNull ?: "1.0.0"
+        versionCode = providers.gradleProperty("releaseVersionCode").orNull?.toInt() ?: 2
+        versionName = providers.gradleProperty("releaseVersionName").orNull ?: "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

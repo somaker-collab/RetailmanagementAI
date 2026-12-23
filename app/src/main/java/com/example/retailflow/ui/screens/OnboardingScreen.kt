@@ -61,6 +61,7 @@ import com.example.retailflow.data.DateTimeUtils
 import com.example.retailflow.data.ProductEntity
 import com.example.retailflow.data.RetailerAccountEntity
 import com.example.retailflow.service.SocialAutoReplyService
+import com.example.retailflow.ui.components.NotificationAccessDisclosureDialog
 import com.example.retailflow.ui.theme.BorderLight
 import com.example.retailflow.ui.theme.CanvasBackground
 import com.example.retailflow.ui.theme.CardSurface
@@ -103,6 +104,9 @@ fun OnboardingScreen(
             ?: BusinessProfileEntity.DEFAULT_AI_INSTRUCTIONS)
     }
     var activateAi by remember { mutableStateOf(true) }
+    var showNotificationAccessDisclosure by remember { mutableStateOf(false) }
+    var enableAutoReplyAfterDisclosure by remember { mutableStateOf(false) }
+    var pendingAutoReplyEnable by remember { mutableStateOf(false) }
 
     // Step 4 inline product fields
     var prodName by remember { mutableStateOf("") }
@@ -113,14 +117,38 @@ fun OnboardingScreen(
     // Step 6 live notification permission status refreshed on resume
     val lifecycleOwner = LocalLifecycleOwner.current
     var hasNotifAccess by remember { mutableStateOf(SocialAutoReplyService.isNotificationAccessEnabled(context)) }
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, pendingAutoReplyEnable) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                hasNotifAccess = SocialAutoReplyService.isNotificationAccessEnabled(context)
+                val accessGranted = SocialAutoReplyService.isNotificationAccessEnabled(context)
+                hasNotifAccess = accessGranted
+                if (pendingAutoReplyEnable) {
+                    if (accessGranted) onToggleMasterAutoReply(true)
+                    pendingAutoReplyEnable = false
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    if (showNotificationAccessDisclosure) {
+        NotificationAccessDisclosureDialog(
+            onDismiss = {
+                showNotificationAccessDisclosure = false
+                enableAutoReplyAfterDisclosure = false
+            },
+            onContinue = {
+                showNotificationAccessDisclosure = false
+                if (enableAutoReplyAfterDisclosure && hasNotifAccess) {
+                    onToggleMasterAutoReply(true)
+                } else {
+                    pendingAutoReplyEnable = enableAutoReplyAfterDisclosure
+                    SocialAutoReplyService.openNotificationAccessSettings(context)
+                }
+                enableAutoReplyAfterDisclosure = false
+            }
+        )
     }
 
     val progress = step / 7f
@@ -299,7 +327,7 @@ fun OnboardingScreen(
                             )
                         }
                         6 -> {
-                            StepHeader("Connect social channels", "Enable on-device auto-replies for WhatsApp, Instagram & Facebook notifications, or add Meta API keys later in Settings.")
+                            StepHeader("Connect social channels", "Optionally enable automatic replies for WhatsApp, Instagram, and Facebook Messenger, or add Meta API keys later in Settings.")
                             val hasAccess = hasNotifAccess
                             Surface(
                                 color = if (hasAccess) LiveGreenBg else CanvasBackground,
@@ -315,26 +343,42 @@ fun OnboardingScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text("Auto-Reply via Notifications", fontWeight = FontWeight.SemiBold, color = SlateDark)
                                         Text(
-                                            if (hasAccess) "Permission granted" else "Grant Notification Access for live replies",
+                                            if (hasAccess) "Notification Access granted" else "Optional: grant access for automatic replies",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = if (hasAccess) LiveGreenText else SlateMuted
                                         )
                                     }
                                     Switch(
                                         checked = settings.masterEnabled,
-                                        onCheckedChange = onToggleMasterAutoReply
+                                        onCheckedChange = { enabled ->
+                                            if (enabled) {
+                                                enableAutoReplyAfterDisclosure = true
+                                                showNotificationAccessDisclosure = true
+                                            } else {
+                                                onToggleMasterAutoReply(false)
+                                            }
+                                        }
                                     )
                                 }
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             OutlinedButton(
-                                onClick = { SocialAutoReplyService.openNotificationAccessSettings(context) },
+                                onClick = {
+                                    enableAutoReplyAfterDisclosure = false
+                                    showNotificationAccessDisclosure = true
+                                },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Icon(Icons.Outlined.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Open Notification Access Settings")
                             }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                "Android gives the app access to notification contents. Only supported social-app messages with direct-reply actions are processed; message text may be sent to Firebase AI to generate replies. You can skip or revoke access anytime.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SlateMuted
+                            )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 "Meta Cloud API: WhatsApp (${if (settings.isWhatsappApiConfigured) "Configured" else "Setup required"}), " +

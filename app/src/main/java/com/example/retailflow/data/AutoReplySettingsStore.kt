@@ -13,7 +13,8 @@ import kotlinx.coroutines.flow.map
 private val Context.autoReplyDataStore by preferencesDataStore(name = "retailflow_auto_reply")
 
 data class AutoReplySettings(
-    val masterEnabled: Boolean = true,
+    val masterEnabled: Boolean = false,
+    val notificationAccessDisclosureAccepted: Boolean = false,
     val whatsappEnabled: Boolean = true,
     val facebookEnabled: Boolean = true,
     val instagramEnabled: Boolean = true,
@@ -27,7 +28,7 @@ data class AutoReplySettings(
     val publicBaseUrl: String = ""
 ) {
     fun isChannelEnabled(channel: String): Boolean {
-        if (!masterEnabled) return false
+        if (!masterEnabled || !notificationAccessDisclosureAccepted) return false
         return when (channel.lowercase()) {
             "whatsapp" -> whatsappEnabled
             "facebook" -> facebookEnabled
@@ -48,6 +49,8 @@ data class AutoReplySettings(
 
 class AutoReplySettingsStore(private val context: Context) {
     private val keyMasterEnabled = booleanPreferencesKey("master_enabled")
+    private val keyNotificationAccessDisclosureAccepted =
+        booleanPreferencesKey("notification_access_disclosure_accepted")
     private val keyWhatsappEnabled = booleanPreferencesKey("whatsapp_enabled")
     private val keyFacebookEnabled = booleanPreferencesKey("facebook_enabled")
     private val keyInstagramEnabled = booleanPreferencesKey("instagram_enabled")
@@ -61,8 +64,11 @@ class AutoReplySettingsStore(private val context: Context) {
     private val keyPublicBaseUrl = stringPreferencesKey("public_base_url")
 
     val settingsFlow: Flow<AutoReplySettings> = context.autoReplyDataStore.data.map { prefs ->
+        val notificationAccessDisclosureAccepted =
+            prefs[keyNotificationAccessDisclosureAccepted] ?: false
         AutoReplySettings(
-            masterEnabled = prefs[keyMasterEnabled] ?: true,
+            masterEnabled = notificationAccessDisclosureAccepted && (prefs[keyMasterEnabled] ?: false),
+            notificationAccessDisclosureAccepted = notificationAccessDisclosureAccepted,
             whatsappEnabled = prefs[keyWhatsappEnabled] ?: true,
             facebookEnabled = prefs[keyFacebookEnabled] ?: true,
             instagramEnabled = prefs[keyInstagramEnabled] ?: true,
@@ -80,7 +86,12 @@ class AutoReplySettingsStore(private val context: Context) {
     suspend fun getSnapshot(): AutoReplySettings = settingsFlow.first()
 
     suspend fun updateMasterEnabled(enabled: Boolean) {
-        context.autoReplyDataStore.edit { it[keyMasterEnabled] = enabled }
+        context.autoReplyDataStore.edit { prefs ->
+            prefs[keyMasterEnabled] = enabled
+            if (enabled) {
+                prefs[keyNotificationAccessDisclosureAccepted] = true
+            }
+        }
     }
 
     suspend fun updateChannelEnabled(channel: String, enabled: Boolean) {

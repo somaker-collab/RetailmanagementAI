@@ -53,6 +53,7 @@ import com.example.retailflow.data.RetailerMetaCredentials
 import com.example.retailflow.service.SocialAutoReplyService
 import com.example.retailflow.ui.components.MetaHealthCard
 import com.example.retailflow.ui.components.MetaSetupChecklistCard
+import com.example.retailflow.ui.components.NotificationAccessDisclosureDialog
 import com.example.retailflow.ui.theme.BorderLight
 import com.example.retailflow.ui.theme.CardSurface
 import com.example.retailflow.ui.theme.ErrorRedText
@@ -84,15 +85,42 @@ fun SettingsChannelsScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var hasNotifAccess by remember { mutableStateOf(SocialAutoReplyService.isNotificationAccessEnabled(context)) }
+    var showNotificationAccessDisclosure by remember { mutableStateOf(false) }
+    var enableAutoReplyAfterDisclosure by remember { mutableStateOf(false) }
+    var pendingAutoReplyEnable by remember { mutableStateOf(false) }
 
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, pendingAutoReplyEnable) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                hasNotifAccess = SocialAutoReplyService.isNotificationAccessEnabled(context)
+                val accessGranted = SocialAutoReplyService.isNotificationAccessEnabled(context)
+                hasNotifAccess = accessGranted
+                if (pendingAutoReplyEnable) {
+                    if (accessGranted) onSetMasterAutoReply(true)
+                    pendingAutoReplyEnable = false
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    if (showNotificationAccessDisclosure) {
+        NotificationAccessDisclosureDialog(
+            onDismiss = {
+                showNotificationAccessDisclosure = false
+                enableAutoReplyAfterDisclosure = false
+            },
+            onContinue = {
+                showNotificationAccessDisclosure = false
+                if (enableAutoReplyAfterDisclosure && hasNotifAccess) {
+                    onSetMasterAutoReply(true)
+                } else {
+                    pendingAutoReplyEnable = enableAutoReplyAfterDisclosure
+                    SocialAutoReplyService.openNotificationAccessSettings(context)
+                }
+                enableAutoReplyAfterDisclosure = false
+            }
+        )
     }
 
     var appId by remember(credentials.retailerId, credentials.metaAppId) { mutableStateOf(credentials.metaAppId) }
@@ -241,21 +269,39 @@ fun SettingsChannelsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("On-Device Notification Auto-Reply", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = SlateDark)
                             Text(
-                                if (hasNotifAccess) "Notification Access Granted" else "Permission needed for WA/IG/FB notifications",
+                                if (hasNotifAccess) "Notification Access granted" else "Optional access for automatic replies",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (hasNotifAccess) LiveGreenText else WarningAmberText
                             )
                         }
-                        Switch(checked = settings.masterEnabled, onCheckedChange = onSetMasterAutoReply)
+                        Switch(
+                            checked = settings.masterEnabled,
+                            onCheckedChange = { enabled ->
+                                if (enabled) {
+                                    enableAutoReplyAfterDisclosure = true
+                                    showNotificationAccessDisclosure = true
+                                } else {
+                                    onSetMasterAutoReply(false)
+                                }
+                            }
+                        )
                     }
                     OutlinedButton(
-                        onClick = { SocialAutoReplyService.openNotificationAccessSettings(context) },
+                        onClick = {
+                            enableAutoReplyAfterDisclosure = false
+                            showNotificationAccessDisclosure = true
+                        },
                         modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) {
                         Icon(Icons.Outlined.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Open Notification Access Settings")
                     }
+                    Text(
+                        "Android gives the app access to notification contents. Only supported social-app messages with direct-reply actions are processed; message text may be sent to Firebase AI to generate replies. You can skip or revoke access anytime.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SlateMuted
+                    )
                     ToggleRow("WhatsApp Auto-Reply", settings.whatsappEnabled) { onSetChannelAutoReply("whatsapp", it) }
                     ToggleRow("Instagram Auto-Reply", settings.instagramEnabled) { onSetChannelAutoReply("instagram", it) }
                     ToggleRow("Facebook Auto-Reply", settings.facebookEnabled) { onSetChannelAutoReply("facebook", it) }
