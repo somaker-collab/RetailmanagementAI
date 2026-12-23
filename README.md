@@ -16,3 +16,7 @@ Multi-retailer AI-powered retail management platform for Android (Kotlin, Jetpac
 ## Platform Notes
 - Runs natively on **Android** using **Room** (isolated per `retailerId`), **DataStore**, zero-permission Android **Photo Picker** (images saved under app storage), and **Firebase AI Logic** (`Firebase.ai` + App Check — no Gemini API key needed in client code).
 - Official Meta Cloud API webhooks and cloud multi-device sync require a hosted backend and Firebase Realtime Database / Storage / Auth if deployed across multiple devices.
+
+## Project Website
+- The project landing page is published with GitHub Pages at <https://somaker-collab.github.io/RetailmanagementAI/>.
+- Updates to `docs/` are automatically deployed when pushed to `main`.
