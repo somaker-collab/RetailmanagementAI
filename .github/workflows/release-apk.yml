@@ -1,4 +1,4 @@
-name: Build and release Android APK
+name: Upload Android app to Play internal testing
 
 on:
   push:
@@ -6,19 +6,16 @@ on:
       - "v*"
   workflow_dispatch:
     inputs:
-      tag:
-        description: Release tag, for example v1.0.0
+      version:
+        description: App version, for example 1.0.1
         required: true
         type: string
 
-permissions:
-  contents: write
-
 jobs:
-  build-and-release:
+  build-and-upload:
     runs-on: ubuntu-latest
     env:
-      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -48,28 +45,44 @@ jobs:
           printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
           python3 -m json.tool app/google-services.json > /dev/null
 
-      - name: Create temporary debug signing key
-        run: |
-          keytool -genkeypair -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
-
-      - name: Build debug APK
-        run: ./gradlew --no-daemon assembleDebug
-
-      - name: Publish APK to GitHub Release
+      - name: Configure Play upload key
         env:
-          GH_TOKEN: ${{ github.token }}
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
-          apk_path="RetailFlowAI-${RELEASE_TAG}-debug.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$apk_path"
-          gh release create "$RELEASE_TAG" "$apk_path" \
-            --target "$GITHUB_SHA" \
-            --title "RetailFlow AI ${RELEASE_TAG}" \
-            --notes "Debug-signed Android APK for testing. Not intended for Play Store distribution."
+          if [ -z "$UPLOAD_KEYSTORE_BASE64" ]; then
+            echo "::error::Add the upload keystore as the ANDROID_UPLOAD_KEYSTORE_BASE64 Actions secret."
+            exit 1
+          fi
+          if [ -z "$UPLOAD_KEYSTORE_PASSWORD" ] || [ -z "$UPLOAD_KEY_ALIAS" ] || [ -z "$UPLOAD_KEY_PASSWORD" ]; then
+            echo "::error::Add all Android upload signing secrets to repository Actions secrets."
+            exit 1
+          fi
+          if [ -z "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::error::Add the Play service account JSON as the GOOGLE_PLAY_SERVICE_ACCOUNT_JSON Actions secret."
+            exit 1
+          fi
+          printf '%s' "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-keystore.jks"
+
+      - name: Build signed Android App Bundle
+        env:
+          ORG_GRADLE_PROJECT_releaseVersionCode: ${{ github.run_number }}
+          ORG_GRADLE_PROJECT_uploadKeyStorePath: ${{ runner.temp }}/upload-keystore.jks
+          ORG_GRADLE_PROJECT_uploadStorePassword: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_uploadKeyAlias: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_uploadKeyPassword: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          export ORG_GRADLE_PROJECT_releaseVersionName="${RELEASE_VERSION#v}"
+          ./gradlew --no-daemon bundleRelease
+
+      - name: Upload bundle to Google Play internal testing
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.aistudio.retailflow.vktrnq
+          releaseFiles: app/build/outputs/bundle/release/app-release.aab
+          track: internal
+          status: completed

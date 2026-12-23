@@ -14,8 +14,8 @@ android {
         applicationId = "com.aistudio.retailflow.vktrnq"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = providers.gradleProperty("releaseVersionCode").orNull?.toInt() ?: 1
+        versionName = providers.gradleProperty("releaseVersionName").orNull ?: "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -27,6 +27,15 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        create("playUpload") {
+            val keyStorePath = providers.gradleProperty("uploadKeyStorePath").orNull
+            if (keyStorePath != null) {
+                storeFile = file(keyStorePath)
+                storePassword = providers.gradleProperty("uploadStorePassword").get()
+                keyAlias = providers.gradleProperty("uploadKeyAlias").get()
+                keyPassword = providers.gradleProperty("uploadKeyPassword").get()
+            }
+        }
     }
 
     buildTypes {
@@ -36,7 +45,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debugConfig")
+            signingConfig = signingConfigs.getByName("playUpload")
         }
         debug {
             signingConfig = signingConfigs.getByName("debugConfig")

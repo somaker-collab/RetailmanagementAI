@@ -17,6 +17,7 @@ Multi-retailer AI-powered retail management platform for Android (Kotlin, Jetpac
 - Runs natively on **Android** using **Room** (isolated per `retailerId`), **DataStore**, zero-permission Android **Photo Picker** (images saved under app storage), and **Firebase AI Logic** (`Firebase.ai` + App Check — no Gemini API key needed in client code).
 - Official Meta Cloud API webhooks and cloud multi-device sync require a hosted backend and Firebase Realtime Database / Storage / Auth if deployed across multiple devices.
 
-## APK Releases
-- Add the Firebase config JSON as a repository Actions secret named `GOOGLE_SERVICES_JSON`; do not commit `app/google-services.json`.
-- Push a version tag such as `v1.0.0`, or run **Build and release Android APK** from the Actions tab with a tag. The workflow attaches a debug-signed testing APK to a GitHub Release.
+## Google Play Internal Testing
+- Create the app in Google Play Console with package name `com.aistudio.retailflow.vktrnq`, enable Play App Signing, and configure a service account with permission to manage releases.
+- Add these repository Actions secrets: `GOOGLE_SERVICES_JSON`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `ANDROID_UPLOAD_KEYSTORE_BASE64`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, and `ANDROID_UPLOAD_KEY_PASSWORD`. Use the same persistent upload key for every release; never commit the keystore or Firebase config.
+- Push a version tag such as `v1.0.1`, or run **Upload Android app to Play internal testing** from the Actions tab and enter a version. The workflow uploads a release-signed Android App Bundle to the internal-testing track; invite testers through Play Console.

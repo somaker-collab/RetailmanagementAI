@@ -433,6 +433,7 @@ venv/
 .env
 .env.*
 !.env.example
+app/google-services.json
 *.db
 *.sqlite
 *.sqlite3
